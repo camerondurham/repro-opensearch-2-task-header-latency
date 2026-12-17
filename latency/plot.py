@@ -68,6 +68,10 @@ def render(folder, dest):
              "Every 25% band covers 500 updates.", color=INK, size=11.4)
     fig.text(.035, .047, "The coordinator counters include all transport traffic. "
              "The same configured throttle produced different update rates.", color=MUTED, size=11)
+    save(fig, dest)
+
+
+def save(fig, dest):
     for ext in ("svg", "png"):
         fig.savefig(dest.with_suffix("." + ext), dpi=150, metadata={"Date": None})
     plt.close(fig)

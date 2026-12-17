@@ -19,9 +19,14 @@ def load(path):
         d = json.load(f)
     name = d["label"]
     check(name in ORDER and path.name == name + ".json.gz", "Unexpected run label")
-    check(d["build"] == BUILD and d["threads"] == 4 and d["qps"] == 80, "Unexpected fixture")
     check(d["enabled"] == (not name.startswith("off")) and d["patched"] == name.startswith("clean"),
           "Unexpected treatment")
+    validate_run(d, switch=name == "switch")
+    return d
+
+
+def validate_run(d, *, switch=False):
+    check(d["build"] == BUILD and d["threads"] == 4 and d["qps"] == 80, "Unexpected fixture")
     expect_headers = d["enabled"] and not d["patched"]
     check(d["headers"] > 0 if expect_headers else d["headers"] == 0, "Header control failed")
     r = d["result"]
@@ -32,13 +37,12 @@ def load(path):
     check(p[0][0] >= d["start"] and p[-1][2] == 2000, "Incomplete progress")
     check(all(a[0] <= a[1] < b[0] <= b[1] and all(a[i] <= b[i] for i in (2, 3, 4))
               for a, b in zip(p, p[1:])), "Invalid progress or reset counters")
-    check(len(d["switches"]) == int(name == "switch"), "Switch mismatch")
+    check(len(d["switches"]) == int(switch), "Switch mismatch")
     if d["switches"]:
         begin, end, count = d["switches"][0]
         anchor = next(i for i, row in enumerate(p) if row[2] >= 1000)
         check(p[anchor][2] == count and p[anchor][1] <= begin < end <= p[anchor+1][0], "Switch timing")
     check(all(0 <= start <= end and took >= 0 for _, start, end, took in d["probes"]), "Probe timing")
-    return d
 
 
 def summarize(d):

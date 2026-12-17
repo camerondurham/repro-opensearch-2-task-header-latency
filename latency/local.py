@@ -1,10 +1,11 @@
-"""Two disposable loopback nodes, with an optional coordinator-only patch."""
+"""Two disposable loopback nodes with optional per-node server builds."""
 import contextlib
 import hashlib
 import http.client
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -82,7 +83,9 @@ def stop(process):
 
 
 @contextlib.contextmanager
-def cluster(archive, patched, scratch):
+def cluster(archive, patched, scratch, *, servers=None):
+    # The historical cleanup and the independent backports are mutually exclusive.
+    check(servers is None or (not patched and set(servers) == {"coord", "data"}), "Invalid server overrides")
     cluster_id = "scroll-" + uuid.uuid4().hex
     with tempfile.TemporaryDirectory(prefix="nodes-", dir=scratch) as d, contextlib.ExitStack() as stack:
         base = Path(d).resolve()
@@ -98,6 +101,12 @@ def cluster(archive, patched, scratch):
             folder.mkdir()
             subprocess.run(["tar", "-xzf", archive, "-C", folder], check=True)
             node = folder / "opensearch-2.19.0"
+            if servers is not None:
+                replacement, digest = servers[name]
+                jar = node / "lib/opensearch-2.19.0.jar"
+                if replacement:
+                    shutil.copyfile(replacement, jar)
+                verify(jar, digest)
             if patched and name == "coord":
                 patch_coordinator(node)
             cfg = {"cluster.name": cluster_id, "node.name": name, "network.host": HOST,
