@@ -22,16 +22,18 @@ def series(rows, arm, key, band="1500"):
     return [r[key] for r in rows if r["run"] == arm and r["band"] == band]
 
 
-def progress(rows, count, dest, version):
-    fig, axes = plt.subplots(1, 2, figsize=(14, 6.15), width_ratios=[1.45, 1])
-    fig.subplots_adjust(left=.061, right=.97, bottom=.235, top=.645, wspace=.2)
+def progress(rows, count, dest, version, repeat=None):
+    paired = repeat is not None
+    fig, axes = plt.subplots(1, 2, figsize=(14, 6.15), width_ratios=[1 if paired else 1.45, 1])
+    fig.subplots_adjust(left=.061, right=.97, bottom=.235, top=.645, wspace=.13 if paired else .2)
     fig.text(.035, .909, f"Two independent scroll fixes on OpenSearch {version}", size=20, weight="bold")
     fig.text(.036, .845, "2,000 one-document batches    /    80 searches per second    /    "
              "Both backports keep tracking on", color=MUTED, size=12)
     for j, ax in enumerate(axes):
         style(ax)
         ax.grid(axis="y", color="#D9E2E9", linewidth=.8)
-        traffic = j == 1
+        traffic = j == 1 and not paired
+        measurements = repeat if j and paired else rows
         key = "tx_B_per_update" if traffic else "p95_ms"
         ticks = range(1, 5) if traffic else range(6)
         ax.set_xticks(ticks, [LABELS[i] for i in ticks])
@@ -44,21 +46,27 @@ def progress(rows, count, dest, version):
                           ["1 KB", "3 KB", "10 KB", "30 KB", "100 KB", "300 KB", "1 MB", "3 MB"])
             ax.set_ylim(900, 5e6)
         else:
-            ax.set_title("Search p95 at the client (ms)", loc="left", size=13, weight="bold", pad=15)
+            heading = ["First task", "Second task"][j] + "  ·  " if paired else ""
+            ax.set_title(heading + "Search p95 at the client (ms)", loc="left", size=13, weight="bold", pad=15)
             ax.axvspan(.5, 4.5, color="#F2F5F8", zorder=0)
         for i, arm in enumerate(ARMS):
-            values = [median(series(rows, arm, key, BANDS[t])) for t in ticks]
+            values = [median(series(measurements, arm, key, BANDS[t])) for t in ticks]
             xs = [t + (i-1.5)*.086 for t in ticks]
             ax.plot(xs, values, label=NAMES[i], color=COLORS[i], linewidth=2.15, marker=MARKERS[i],
                     markersize=8, markeredgecolor="white", markeredgewidth=.8, linestyle="--" if i == 1 else "-")
         if not traffic:
             ax.set_ylim(0, ax.get_ylim()[1]*1.07)
+    if paired:
+        ymax = max(ax.get_ylim()[1] for ax in axes)
+        for ax in axes:
+            ax.set_ylim(0, ymax)
     fig.legend(*axes[0].get_legend_handles_labels(), loc="center left", bbox_to_anchor=(.026, .784),
                ncols=4, frameon=False, fontsize=12, columnspacing=2)
     unit = "One fresh cluster per condition." if count == 1 else f"Each point is the median of {count} fresh clusters."
     fig.text(.036, .09, unit + " Each quarter covers 500 updates. Markers are offset within each window for clarity.",
              size=11.2)
-    note = "Transport includes concurrent searches. The same throttle allowed different update rates."
+    note = ("After a 700-update warm-up, each cluster ran both tasks on separate fresh indices." if paired else
+            "Transport includes concurrent searches. The same throttle allowed different update rates.")
     fig.text(.036, .039, note, color=MUTED, size=11.2)
     save(fig, dest)
 
@@ -99,5 +107,9 @@ if __name__ == "__main__":
     mpl.rcParams.update({"font.family": "DejaVu Sans", "text.color": INK,
                          "svg.fonttype": "none", "svg.hashsalt": "scroll-latency"})
     rows = read_runs(args.folder, args.rounds)
-    progress(rows, args.rounds, args.destination, "2.19.0")
-    spread(rows, args.rounds, args.destination, "2.19.0")
+    if (args.folder / "branch.json").exists():
+        repeat = read_runs(args.folder, args.rounds, repeat=True)
+        progress(rows, args.rounds, args.destination, "2.19.9-SNAPSHOT", repeat)
+    else:
+        progress(rows, args.rounds, args.destination, "2.19.0")
+        spread(rows, args.rounds, args.destination, "2.19.0")

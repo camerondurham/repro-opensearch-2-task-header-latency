@@ -25,8 +25,8 @@ def load(path):
     return d
 
 
-def validate_run(d, *, switch=False):
-    check(d["build"] == BUILD and d["threads"] == 4 and d["qps"] == 80, "Unexpected fixture")
+def validate_run(d, *, switch=False, build=BUILD):
+    check(d["build"] == build and d["threads"] == 4 and d["qps"] == 80, "Unexpected fixture")
     expect_headers = d["enabled"] and not d["patched"]
     check(d["headers"] > 0 if expect_headers else d["headers"] == 0, "Header control failed")
     r = d["result"]

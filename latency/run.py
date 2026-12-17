@@ -57,7 +57,7 @@ def txrx(c):
     return t["tx_size_in_bytes"], t["rx_size_in_bytes"]
 
 
-def measure(ports, label, enabled, switch=False, warm=False):
+def measure(ports, label, enabled, switch=False, warm=False, *, build=BUILD):
     """All times are relative microseconds. Each worker keeps one HTTP connection."""
     print(f"{label}  tracking={enabled}  switch={switch}", flush=True)
     with closing(connection(ports[0])) as c, ThreadPoolExecutor(THREADS) as pool:
@@ -121,7 +121,7 @@ def measure(ports, label, enabled, switch=False, warm=False):
                 job.result()
         print(f"  {len(headers)} check headers, {n} updates in {result['took']/1000:.2f}s, "
               f"{len(samples)} searches", flush=True)
-        return dict(label=label, build=BUILD, enabled=enabled, qps=QPS, threads=THREADS,
+        return dict(label=label, build=build, enabled=enabled, qps=QPS, threads=THREADS,
                     headers=len(headers), result=result, start=start, switches=switches,
                     progress=progress, probes=sorted(samples))
 

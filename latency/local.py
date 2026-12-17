@@ -24,12 +24,17 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
-def verify(path, expected):
+def sha256(path):
     digest = hashlib.sha256()
     with path.open("rb") as f:
         for block in iter(lambda: f.read(1024 * 1024), b""):
             digest.update(block)
-    check(digest.hexdigest() == expected, f"Unexpected SHA-256 for {path}: {digest.hexdigest()}")
+    return digest.hexdigest()
+
+
+def verify(path, expected):
+    digest = sha256(path)
+    check(digest == expected, f"Unexpected SHA-256 for {path}: {digest}")
 
 
 def download(url, path):
@@ -83,7 +88,7 @@ def stop(process):
 
 
 @contextlib.contextmanager
-def cluster(archive, patched, scratch, *, servers=None):
+def cluster(archive, patched, scratch, *, servers=None, build=BUILD, java_home=None):
     # The historical cleanup and the independent backports are mutually exclusive.
     check(servers is None or (not patched and set(servers) == {"coord", "data"}), "Invalid server overrides")
     cluster_id = "scroll-" + uuid.uuid4().hex
@@ -100,10 +105,10 @@ def cluster(archive, patched, scratch, *, servers=None):
             folder = base / name
             folder.mkdir()
             subprocess.run(["tar", "-xzf", archive, "-C", folder], check=True)
-            node = folder / "opensearch-2.19.0"
+            node, = folder.glob("opensearch-*")
             if servers is not None:
                 replacement, digest = servers[name]
-                jar = node / "lib/opensearch-2.19.0.jar"
+                jar = node / "lib" / (node.name + ".jar")
                 if replacement:
                     shutil.copyfile(replacement, jar)
                 verify(jar, digest)
@@ -118,7 +123,7 @@ def cluster(archive, patched, scratch, *, servers=None):
                 cfg["cluster.initial_cluster_manager_nodes"] = ["data"]
             (node / "config/opensearch.yml").write_text(json.dumps(cfg))
             log = stack.enter_context((folder / "console.log").open("w+"))
-            env = dict(os.environ, OPENSEARCH_JAVA_HOME=str(node / "jdk"),
+            env = dict(os.environ, OPENSEARCH_JAVA_HOME=str(java_home or node / "jdk"),
                        OPENSEARCH_PATH_CONF=str(node / "config"),
                        OPENSEARCH_JAVA_OPTS="-Xms512m -Xmx512m -XX:ActiveProcessorCount=2")
             process = subprocess.Popen([node / "bin/opensearch"], cwd=node, env=env,
@@ -134,7 +139,7 @@ def cluster(archive, patched, scratch, *, servers=None):
                     with contextlib.closing(connection(ports[i])) as client:
                         root = request(client, "/")
                         check(root["cluster_name"] == cluster_id and root["name"] == name
-                              and root["version"]["build_hash"] == BUILD, "Unexpected node")
+                              and root["version"]["build_hash"] == build, "Unexpected node")
                 with contextlib.closing(connection(ports[1])) as client:
                     info = request(client, "/_nodes?filter_path=nodes.*.name,nodes.*.roles")
                     roles = {v["name"]: v["roles"] for v in info["nodes"].values()}
