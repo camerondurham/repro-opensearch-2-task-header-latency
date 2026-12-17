@@ -2,7 +2,7 @@
 
 **Both patches independently removed the progressive traffic growth and reduced late search latency.** We tested two manual 2.19.0 backports with `task_resource_tracking.enabled=true` and repeated the same workload on unmodified nodes with tracking on and off. Each treatment ran in a fresh cluster in each of eight rounds. The patches were never combined.
 
-Run `python3 latency/backports.py` from the repo root for one four-way comparison. [Full instructions](#how-to-reproduce) · [Coordinator patch](23866.patch) · [Data-node patch](24005.patch)
+Run `python3 latency/backports.py` from the repo root for one four-way comparison. [Full instructions](#how-to-reproduce) · [Coordinator patch](23866.patch) · [Data-node patch](24005.patch) · [2.19 maintenance branch](branch.md)
 
 ![Concurrent search p95 and outbound transport during update-by-query. Both backports avoid the late increase seen on stock with tracking on.](../figures/backports.png)
 
@@ -26,6 +26,8 @@ Each cell is a median of eight run-level measurements. Early and late cover the 
 **The clearest signal was transport.** With tracking on, stock sent 0.397, 1.212, 2.020 and 2.830 MB per update across the four quarters. Neither patch exceeded 3.3 KB per update in any final quarter. The 24-document check returned 47 resource headers in each stock-on run and zero in the other 24 runs. The counters include all coordinator traffic, including unrelated searches. At the same configured throttle, the median late update rate was 25.1/s on stock with tracking on, 80.4/s with it off, 77.4/s with #23866 and 76.9/s with #24005.
 
 **Latency still varied.** In round 4, stock off already had an 85.13 ms p95 before the task, with 189.73 ms p99 client scheduling delay. Both patches sometimes started high too. Their 700-update warm-ups took less time. Late p99 exceeded the same round's stock-on value once with #23866 and twice with #24005. All runs are retained. These single-host measurements support the scroll mechanism in this workload. They cannot predict a production speedup or establish that either fix is equivalent to turning off tracking.
+
+The [maintenance-branch experiment](branch.md) repeats the comparison with Gradle builds of 2.19.9-SNAPSHOT and a second task on each cluster to check the effect of warm-up. Its results are reported separately.
 
 ## Which node needs the fix?
 
@@ -126,6 +128,8 @@ done
 ```
 
 The 2.19.0 Gradle configuration points Spotless at an Eclipse mirror that returned HTTP 404 during this run. If configuration fails there, use the default Eclipse source by temporarily changing `eclipse().withP2Mirrors(...).configFile` to `eclipse().configFile` in `gradle/formatting.gradle`. We used this local workaround only for the 2.19.0 source tests. Both published patches leave Gradle unchanged.
+
+## Saved data
 
 [Raw runs](../results/backports/runs.jsonl.gz) · [Every measurement window](../results/backports/summary.csv) · [Header checks](../results/backports/roles.csv) · [Checksums](../results/backports/SHA256SUMS)
 

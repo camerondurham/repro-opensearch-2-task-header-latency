@@ -6,10 +6,14 @@ The pinned [`TaskResourceTrackingService`](https://github.com/opensearch-project
 
 [`proposed-fix.patch`](proposed-fix.patch) removes only `TASK_RESOURCE_USAGE` before terminal listener delegation. The single common-paced ABBA performance campaign is supporting intervention evidence; it is not stock latency evidence or a production-safety finding. See the [README limits](README.md#proposed-cleanup-and-performance-evidence).
 
-Could maintainers please advise:
+In a separate [two-node comparison](backports/README.md), each of two independent backports lowered late concurrent search p95 in all eight rounds on 2.19.0. Median p95 over the last 500 of 2,000 updates was 18.13 ms on stock with tracking enabled, 6.41 ms with tracking disabled, 6.69 ms with [#23866](https://github.com/opensearch-project/OpenSearch/pull/23866) and 7.61 ms with [#24005](https://github.com/opensearch-project/OpenSearch/pull/24005). Both patches kept tracking enabled. The [placement checks](backports/README.md#which-node-needs-the-fix) show why the fixes differ during a partial rollout. The coordinator can clean up after an older data node with #23866. With #24005 the data node must run the change to suppress the header.
+
+The [2.19 maintenance branch results](backports/branch.md) show the same behavior in four rounds with two consecutive tasks per cluster. Both patches also passed the scroll integration suite on that branch.
+
+## Questions for maintainers
 
 1. What is the intended lifetime and consumer contract for `TASK_RESOURCE_USAGE`? Should earlier entries persist across scroll continuations, or should the header contain only values for the current request/task?
-2. Which maintained branch and target version should be used to review this behavior and any cleanup?
+2. Would a 2.19 maintenance release take either fix? Is coordinator cleanup needed while older data nodes can still emit usage, even if emission is removed at the source?
 3. Are there supported plugins, out-of-tree consumers, distributed scroll callbacks, or cancellation paths that require these entries at the proposed terminal boundary?
 
 The proposal still needs review against external consumers and lifecycle paths that bypass terminal listener delegation.

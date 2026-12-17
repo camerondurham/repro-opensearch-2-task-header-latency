@@ -24,6 +24,8 @@ Run `python3 latency/backports.py` to test [#23866](https://github.com/opensearc
 
 The [node placement checks](backports/README.md#which-node-needs-the-fix) distinguish the fixes. #23866 works on the coordinator even with an unpatched data node. #24005 prevents emission on the data node. [Patches, per-run graphs and limits](backports/) · [Full results](results/backports/summary.csv)
 
+We also [built the 2.19 maintenance branch and ran two tasks per cluster](backports/branch.md). Each fix lowered late p95 in all four rounds on both tasks. On the repeat, stock on rose from 5.82 to 15.39 ms. Stock off ended at 4.90 ms, #23866 at 4.38 ms and #24005 at 4.96 ms.
+
 ## Count headers on one node
 
 A 128-document UBQ returned **8 `TASK_RESOURCE_USAGE` header lines** with scroll size 16, but **128 lines** with scroll size 1. These headers contain task IDs and CPU/memory-usage values ([producer source](https://github.com/opensearch-project/OpenSearch/blob/fd9a9d90df25bea1af2c6a85039692e815b894f5/server/src/main/java/org/opensearch/tasks/TaskResourceTrackingService.java#L283-L325)). They are not document counts or total resource accounting. A separate instrumented diagnostic observed earlier values surviving into later scroll continuations.

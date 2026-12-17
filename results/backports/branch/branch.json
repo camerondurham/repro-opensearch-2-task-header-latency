@@ -1,0 +1,24 @@
+{
+  "build": "6cd6301be2b2ba03ee274204b2334871f4a77a3e",
+  "archive_sha256": "4dc0f095c8516f6798b10147a90537936619081d755f8dd2c6cfcf62a36bcad7",
+  "class_count": 7721,
+  "changed_classes": {
+    "23866": [
+      "org/opensearch/action/search/TransportSearchScrollAction.class"
+    ],
+    "24005": [
+      "org/opensearch/action/search/SearchTransportService.class",
+      "org/opensearch/search/SearchService$3.class",
+      "org/opensearch/search/SearchService$4.class",
+      "org/opensearch/search/SearchService$CanMatchResponse.class",
+      "org/opensearch/search/SearchService$Reaper.class",
+      "org/opensearch/search/SearchService$SearchOperationListenerExecutor.class",
+      "org/opensearch/search/SearchService.class"
+    ]
+  },
+  "servers": {
+    "stock": "4fa568355359aa5885a310ac142e64e2f97b62a48c96409172ef469de3095304",
+    "23866": "dfcc15d0d8b81c92491ab8543902af5c75a12d1ad8b674932f2e299d6f4a8dad",
+    "24005": "50f61d76119828f95353da0ef4feb204bbd89129052fa23d72cc30c02721350b"
+  }
+}
