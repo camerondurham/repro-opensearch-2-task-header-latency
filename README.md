@@ -2,11 +2,25 @@
 
 During a long-running update-by-query (UBQ), searches running on the same OpenSearch cluster can get progressively slower. This repository investigates one possible contributor on OpenSearch 2.19: task-resource response headers carried forward across internal scroll requests.
 
-**What can be reproduced on stock OpenSearch:** a 128-document UBQ returned **8 `TASK_RESOURCE_USAGE` header lines** with scroll size 16, but **128 lines** with scroll size 1. These headers contain task IDs and CPU/memory-usage values ([producer source](https://github.com/opensearch-project/OpenSearch/blob/fd9a9d90df25bea1af2c6a85039692e815b894f5/server/src/main/java/org/opensearch/tasks/TaskResourceTrackingService.java#L283-L325)). They are not document counts or total resource accounting. A separate instrumented diagnostic observed earlier values surviving into later scroll continuations.
+## Measure search latency with tracking on and off
+
+Run `python3 latency/run.py` as a non-root user on Linux x86-64 with Python 3.10+, curl and tar. It downloads the pinned OpenSearch 2.19.0 minimal distribution, starts two temporary loopback nodes, runs one fresh UBQ per setting and prints search p95 by progress. [Setup, full test and results](latency/) · [Measured values](results/tracking/summary.csv)
+
+**Search latency rose as the UBQ progressed.** With `task_resource_tracking.enabled=true`, median search p95 across five runs rose from **9.05 to 14.17 ms** between the first and last 500 updates. With tracking disabled before starting a fresh task, the corresponding values were **5.03 and 5.76 ms**. The test schedules 80 searches/s against an untouched index through the same coordinator as the UBQ.
+
+![Search p95 and coordinator traffic by progress on stock OpenSearch. Late traffic reached 2.83 MB per update with tracking on and 2.32 KB with tracking off.](figures/tracking.png)
+
+Late p95 was higher with tracking on in all five pairs. The size of the gap varied, and one off run had worse p99. The same throttle produced different update rates. **Switching off halfway through a task behaved differently from starting with tracking off.** [See the live switches, cleanup runs and upstream PRs](latency/README.md#what-changed-mid-task).
+
+Recompute the plot values offline with `python3 latency/report.py results/tracking --verify`. These are new measurements, independent of the [earlier cleanup comparison](#proposed-cleanup-and-performance-evidence).
+
+## Count headers on one node
+
+A 128-document UBQ returned **8 `TASK_RESOURCE_USAGE` header lines** with scroll size 16, but **128 lines** with scroll size 1. These headers contain task IDs and CPU/memory-usage values ([producer source](https://github.com/opensearch-project/OpenSearch/blob/fd9a9d90df25bea1af2c6a85039692e815b894f5/server/src/main/java/org/opensearch/tasks/TaskResourceTrackingService.java#L283-L325)). They are not document counts or total resource accounting. A separate instrumented diagnostic observed earlier values surviving into later scroll continuations.
 
 **Why latency matters:** in a separate, controlled experiment with task tracking enabled and matched update throughput, a proposed scroll-header cleanup reduced *late-stage concurrent-search p99* by **69.5% and at least 61.1%** in two order pairs. This does **not** mean that the tiny stock reproduction measures latency, or that the result is a production-wide improvement. The [figures](#proposed-cleanup-and-performance-evidence), [source-level explanation](#why-scroll-continuations-can-carry-earlier-entries), and [saved results](results/) separate those claims.
 
-## Reproduce
+### Reproduce
 
 Requirements: Linux x86-64 (the tested host architecture), Python 3.10+, Bash, curl, Docker CLI, and permission to use the default local Docker daemon through its Unix socket. Use native amd64 for this reproduction. The otherwise idle daemon must have no containers, including stopped containers; Docker context and endpoint overrides must be unset. The fixture uses 2 CPUs and a 2 GiB memory-and-swap container limit, so the host needs additional memory headroom. It also uses a 512 MiB JVM heap and a 256 MiB data tmpfs. The retained stock run used the pinned Linux/amd64 image ([container log](results/stock/container.log)); its unpacked Docker image size was 1,443,902,696 bytes ([stock run report](results/stock/REPORT.md)). Allow disk headroom for the roughly 1.45 GB image and Docker runtime files. The wrapper pulls the pinned image if needed and runs the byte-identical [`reproduce.py`](reproduce.py).
 
