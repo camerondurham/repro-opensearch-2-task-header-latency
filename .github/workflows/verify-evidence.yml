@@ -26,3 +26,7 @@ jobs:
         run: |
           (cd results/tracking && sha256sum -c SHA256SUMS)
           python3 latency/report.py results/tracking --verify
+      - name: Verify independent 2.19 backports and recompute all four comparisons
+        run: |
+          (cd results/backports && sha256sum -c SHA256SUMS)
+          python3 latency/backports.py --rounds 8 --roles --verify results/backports

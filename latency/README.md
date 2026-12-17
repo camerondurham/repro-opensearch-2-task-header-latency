@@ -2,6 +2,8 @@
 
 Use a coordinating-only node and a separate data node. Make the update-by-query (UBQ) long by requesting **many pages**. One slow query or a sleep creates few opportunities to carry headers forward. A separate read index avoids changing the data under the search probe.
 
+To compare both proposed upstream fixes with tracking still enabled, see the [independent 2.19.0 backports](../backports/). That experiment repeats the same workload with fresh stock on/off controls.
+
 ## Run it
 
 From the repository root on Linux x86-64, use a non-root account with Python 3.10+, curl, tar and about 2 GiB of free disk. Allow memory for two 512 MiB heaps plus native allocations and the OS. The saved run used four CPUs of quota, 16 GiB of memory available, Python 3.12 and the bundled JDK 21.0.6.
@@ -62,7 +64,9 @@ As of 2026-12-17, two open PRs target `main`.
 - [#23866](https://github.com/opensearch-project/OpenSearch/pull/23866) removes the header on the coordinator before scroll success or failure callbacks. This is the same strategy as the local patch and covers older emitting data nodes.
 - [#24005](https://github.com/opensearch-project/OpenSearch/pull/24005) stops data nodes from writing unused scroll-phase headers. Its tests also check that ordinary search phases still produce resource usage.
 
-Neither upstream branch was benchmarked here. The inspected 2.19 branch still [writes the header in scroll phases](https://github.com/opensearch-project/OpenSearch/blob/6cd6301be2b2ba03ee274204b2334871f4a77a3e/server/src/main/java/org/opensearch/search/SearchService.java#L784-L814) and [delegates without cleanup](https://github.com/opensearch-project/OpenSearch/blob/6cd6301be2b2ba03ee274204b2334871f4a77a3e/server/src/main/java/org/opensearch/action/search/TransportSearchScrollAction.java#L70-L111). A targeted 2.19 backport would let users keep resource tracking. [#23917](https://github.com/opensearch-project/OpenSearch/pull/23917) addresses [#23916](https://github.com/opensearch-project/OpenSearch/issues/23916), an accounting race during refresh. [#21230](https://github.com/opensearch-project/OpenSearch/pull/21230) optimizes serialization. Neither change limits the number of retained scroll headers.
+The cleanup runs on this page used the original local patch. The [four-way comparison](../backports/) tests each upstream change separately on 2.19.0. The inspected 2.19 branch still [writes the header in scroll phases](https://github.com/opensearch-project/OpenSearch/blob/6cd6301be2b2ba03ee274204b2334871f4a77a3e/server/src/main/java/org/opensearch/search/SearchService.java#L784-L814) and [delegates without cleanup](https://github.com/opensearch-project/OpenSearch/blob/6cd6301be2b2ba03ee274204b2334871f4a77a3e/server/src/main/java/org/opensearch/action/search/TransportSearchScrollAction.java#L70-L111).
+
+[#23917](https://github.com/opensearch-project/OpenSearch/pull/23917) addresses [#23916](https://github.com/opensearch-project/OpenSearch/issues/23916), an accounting race during refresh. [#21230](https://github.com/opensearch-project/OpenSearch/pull/21230) optimizes serialization. Neither change limits the number of retained scroll headers.
 
 ## Evidence and calculation
 

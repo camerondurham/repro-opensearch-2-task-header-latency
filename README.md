@@ -14,6 +14,16 @@ Late p95 was higher with tracking on in all five pairs. The size of the gap vari
 
 Recompute the plot values offline with `python3 latency/report.py results/tracking --verify`. These are new measurements, independent of the [earlier cleanup comparison](#proposed-cleanup-and-performance-evidence).
 
+## Compare both upstream fixes with tracking enabled
+
+Run `python3 latency/backports.py` to test [#23866](https://github.com/opensearch-project/OpenSearch/pull/23866) and [#24005](https://github.com/opensearch-project/OpenSearch/pull/24005) independently. This uses the same workload as above and starts a new two-node cluster for each build and setting. It also needs GNU patch.
+
+**Each backport lowered late search p95 in all eight rounds.** On OpenSearch 2.19.0 the medians were **18.13 ms** stock on, **6.41 ms** stock off, **6.69 ms** with #23866 and **7.61 ms** with #24005. Each patch kept tracking on and stopped the progressive traffic growth. This comparison uses fresh stock controls, separate from the earlier five pairs.
+
+![Search p95 and coordinator traffic with both independent fixes, stock tracking on and stock tracking off](figures/backports.png)
+
+The [node placement checks](backports/README.md#which-node-needs-the-fix) distinguish the fixes. #23866 works on the coordinator even with an unpatched data node. #24005 prevents emission on the data node. [Patches, per-run graphs and limits](backports/) · [Full results](results/backports/summary.csv)
+
 ## Count headers on one node
 
 A 128-document UBQ returned **8 `TASK_RESOURCE_USAGE` header lines** with scroll size 16, but **128 lines** with scroll size 1. These headers contain task IDs and CPU/memory-usage values ([producer source](https://github.com/opensearch-project/OpenSearch/blob/fd9a9d90df25bea1af2c6a85039692e815b894f5/server/src/main/java/org/opensearch/tasks/TaskResourceTrackingService.java#L283-L325)). They are not document counts or total resource accounting. A separate instrumented diagnostic observed earlier values surviving into later scroll continuations.
