@@ -22,3 +22,7 @@ jobs:
         run: python3 reproduce.py --verify results/stock
       - name: Recompute published late-window p99 from sanitized samples
         run: python3 results/performance/recompute_late_p99.py
+      - name: Verify tracking on/off measurements and recompute search latency
+        run: |
+          (cd results/tracking && sha256sum -c SHA256SUMS)
+          python3 latency/report.py results/tracking --verify
