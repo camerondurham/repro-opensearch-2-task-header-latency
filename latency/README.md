@@ -35,6 +35,8 @@ Each cluster gets a 700-update unthrottled warm-up. Both nodes use two processor
 
 ## Results across three launches
 
+![Search p95 and coordinator traffic during a fresh update-by-query with tracking on and off. Bars show medians across five runs per setting and dots show individual runs.](../figures/tracking.png)
+
 On one Linux x86-64 host we ran the full test, the default test, then the full test again. Each full test ran **on, off, off, on** in one stock cluster, then switched tracking off during a fifth UBQ. Two more tasks ran with tracking on and the cleanup patch in a new cluster. The default test ran **on, off**. Each row below is an adjacent pair on stock nodes. The off and on columns refer to fresh tasks throughout.
 
 | Launch and order | Early p95 on / off (ms) | Late p95 on / off (ms) | Late p99 on / off (ms) | UBQ on / off (s) |
