@@ -1,0 +1,17 @@
+enabled,coordinator,data,shards,updated,batches,headers
+True,stock,stock,1,24,24,24
+True,stock,stock,2,24,24,47
+False,stock,stock,1,24,24,0
+False,stock,stock,2,24,24,0
+True,23866,23866,1,24,24,0
+True,23866,23866,2,24,24,0
+True,23866,stock,1,24,24,0
+True,23866,stock,2,24,24,0
+True,stock,23866,1,24,24,24
+True,stock,23866,2,24,24,47
+True,24005,24005,1,24,24,0
+True,24005,24005,2,24,24,0
+True,24005,stock,1,24,24,24
+True,24005,stock,2,24,24,47
+True,stock,24005,1,24,24,0
+True,stock,24005,2,24,24,0
