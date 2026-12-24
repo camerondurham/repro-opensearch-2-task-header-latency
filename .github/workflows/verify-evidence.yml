@@ -3,8 +3,22 @@ name: Verify published reproduction evidence
 on:
   push:
     branches: [main]
+    # Keep all raw evidence, manifests, scripts, patches and CI changes in scope.
+    paths-ignore: &presentation
+      - '*.md'
+      - 'backports/*.md'
+      - 'latency/README.md'
+      - 'results/README.md'
+      - 'figures/*.png'
+      - 'figures/*.svg'
   pull_request:
+    paths-ignore: *presentation
   workflow_dispatch:
+
+# Only supersede an older run for the same PR, never a main or manual check.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
