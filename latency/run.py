@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 import time
 
-from local import ARCHIVE, BUILD, SHA, URL, check, cluster, connection, download, request, verify
+from local import ARCHIVE, BUILD, SHA, URL, check, cluster, connection, download, request, unpack, verify
 from report import table, to_csv
 
 DOCS = 2000
@@ -145,6 +145,7 @@ def main():
         if not args.archive:
             download(URL, archive)
         verify(archive, SHA)
+        dist = unpack(archive, Path(scratch))
         stock = [("on1", True), ("off1", False)]
         if args.full:
             stock += [("off2", False), ("on2", True), ("switch", True)]
@@ -152,7 +153,7 @@ def main():
         if args.full:
             runs.append((True, [("clean1", True), ("clean2", True)]))
         for patched, arms in runs:
-            with cluster(archive.resolve(), patched, scratch) as ports:
+            with cluster(dist, patched, scratch) as ports:
                 with closing(connection(ports[0])) as c:
                     seed(c, "reads", 2048, 6)
                 measure(ports, "warm", True, warm=True)
