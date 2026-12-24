@@ -9,7 +9,7 @@ import tempfile
 import time
 
 from local import ARCHIVE, BUILD, SHA, URL, check, cluster, connection, download, request, unpack, verify
-from report import table, to_csv
+from report import table, to_csv, validate_headers
 
 DOCS = 2000
 QPS = 80
@@ -57,7 +57,7 @@ def txrx(c):
     return t["tx_size_in_bytes"], t["rx_size_in_bytes"]
 
 
-def measure(ports, label, enabled, switch=False, warm=False, *, build=BUILD):
+def measure(ports, label, enabled, switch=False, warm=False, *, build=BUILD, patched=False):
     """All times are relative microseconds. Each worker keeps one HTTP connection."""
     print(f"{label}  tracking={enabled}  switch={switch}", flush=True)
     with closing(connection(ports[0])) as c, ThreadPoolExecutor(THREADS) as pool:
@@ -69,6 +69,8 @@ def measure(ports, label, enabled, switch=False, warm=False, *, build=BUILD):
         headers = []
         r = request(c, f"/{label}-check/_update_by_query?scroll_size=1", {}, headers=headers)
         validate(r, 24)
+        if not warm:
+            validate_headers(len(headers), enabled, patched)
         origin = time.monotonic_ns()
 
         def clock():
@@ -89,14 +91,24 @@ def measure(ports, label, enabled, switch=False, warm=False, *, build=BUILD):
                     slot += THREADS
 
         jobs = [pool.submit(worker, i) for i in range(THREADS)]
+
+        def check_probes():
+            # A failed worker invalidates the run. Don't wait for the full UBQ
+            # (or its five-minute deadline) before noticing its exception.
+            for job in jobs:
+                if job.done():
+                    job.result()
+
         progress, switches = [], []
         try:
             time.sleep(3)
+            check_probes()
             start = clock()
             rate = -1 if warm else RATE
             path = f"/{label}/_update_by_query?scroll_size=1&slices=1&wait_for_completion=false&requests_per_second={rate}"
             task = request(c, path, {"query": {"match_all": {}}})["task"]
             while True:
+                check_probes()
                 check(clock() - start < 300_000_000, "Task exceeded five minutes")
                 before = clock()
                 resp = request(c, "/_tasks/" + task)
@@ -114,6 +126,7 @@ def measure(ports, label, enabled, switch=False, warm=False, *, build=BUILD):
             result = resp["response"]
             validate(result, n)
             check(bool(switches) == switch, "Switch did not run")
+            check_probes()
             time.sleep(3)
         finally:
             running = False
@@ -121,7 +134,7 @@ def measure(ports, label, enabled, switch=False, warm=False, *, build=BUILD):
                 job.result()
         print(f"  {len(headers)} check headers, {n} updates in {result['took']/1000:.2f}s, "
               f"{len(samples)} searches", flush=True)
-        return dict(label=label, build=build, enabled=enabled, qps=QPS, threads=THREADS,
+        return dict(label=label, build=build, enabled=enabled, patched=patched, qps=QPS, threads=THREADS,
                     headers=len(headers), result=result, start=start, switches=switches,
                     progress=progress, probes=sorted(samples))
 
@@ -158,8 +171,7 @@ def main():
                     seed(c, "reads", 2048, 6)
                 measure(ports, "warm", True, warm=True)
                 for label, enabled in arms:
-                    r = measure(ports, label, enabled, switch=label == "switch")
-                    r["patched"] = patched
+                    r = measure(ports, label, enabled, switch=label == "switch", patched=patched)
                     with gzip.open(out / (label + ".json.gz"), "wt") as f:
                         json.dump(r, f, separators=(",", ":"))
     (out / "summary.csv").write_text(to_csv(table(out)))
