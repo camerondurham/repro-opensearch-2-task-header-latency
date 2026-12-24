@@ -18,17 +18,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Verify retained stock OpenSearch responses (offline)
-        run: python3 reproduce.py --verify results/stock
-      - name: Recompute published late-window p99 from sanitized samples
-        run: python3 results/performance/recompute_late_p99.py
-      - name: Verify tracking on/off measurements and recompute search latency
-        run: |
-          (cd results/tracking && sha256sum -c SHA256SUMS)
-          python3 latency/report.py results/tracking --verify
-      - name: Verify independent 2.19 backports and recompute all four comparisons
-        run: |
-          (cd results/backports && sha256sum -c SHA256SUMS)
-          python3 latency/backports.py --rounds 8 --roles --verify results/backports
-      - name: Recompute both tasks on the pinned 2.19 maintenance branch
-        run: python3 latency/backports.py --rounds 4 --verify results/backports/branch
+      - name: Run offline tests and verify all published evidence
+        run: ./verify-offline.sh
