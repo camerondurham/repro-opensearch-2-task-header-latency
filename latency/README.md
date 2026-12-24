@@ -31,6 +31,8 @@ To regenerate the [PNG](../figures/tracking.png) and [SVG](../figures/tracking.s
 3. Run one asynchronous UBQ against a fresh two-shard index with 2,000 documents. Use `scroll_size=1`, one slice and `requests_per_second=100`. Poll task progress and the coordinator's local transport counters roughly four times per second. Keep searching before, during and after the task.
 4. Compare searches over the same **update counts** in each run. Look for rising p95 and outbound bytes per update with tracking on, followed by recovery when the task ends. Low, stable bytes per update on the same workload with tracking off provide a control. Use the header check to test cleanup deterministically. Avoid a hard millisecond threshold for CI.
 
+Each invocation unpacks the distribution once in temporary storage. The two nodes share the staged JDK but get private copies of the server, configuration, data and logs. No node or index survives a cluster restart.
+
 Each cluster gets a 700-update unthrottled warm-up. Both nodes use two processors, a 512 MiB heap and no plugins. All test indices use zero replicas, disabled periodic refresh and async translog durability. The fixture refreshes each seed explicitly and sets the QueryGroupTask logger to ERROR on both nodes. These settings are for disposable data only.
 
 ## Results across three launches

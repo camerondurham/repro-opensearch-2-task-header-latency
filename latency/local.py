@@ -41,7 +41,7 @@ def download(url, path):
     subprocess.run(["curl", "-fsSL", "--retry", "2", "--max-time", "300", "-o", path, url], check=True)
 
 
-def patch_coordinator(node):
+def patch_coordinator(node, java_home):
     # Only modify the private coordinator copy, never the archive or the data node.
     source = "server/src/main/java/org/opensearch/action/search/TransportSearchScrollAction.java"
     patch = Path(__file__).resolve().parents[1] / "proposed-fix.patch"
@@ -54,7 +54,7 @@ def patch_coordinator(node):
     change = patch.read_bytes().split(b"\ndiff --git ", 1)[0] + b"\n"
     subprocess.run(["patch", "-s", "-p1"], cwd=node.parent, input=change, check=True)
     verify(src, "e0cdd00411b1fa54540b1191dba9bd5424d85eef8fc9e9747fa5e4fec29fc90a")
-    jdk = node / "jdk/bin"
+    jdk = java_home / "bin"
     classes = node.parent / "classes"
     subprocess.run([jdk / "javac", "-proc:none", "-cp", node / "lib/*", "-d", classes, src], check=True)
     subprocess.run([jdk / "jar", "uf", node / "lib/opensearch-2.19.0.jar", "-C", classes, "."], check=True)
@@ -87,10 +87,29 @@ def stop(process):
             process.wait()
 
 
+def unpack(archive, scratch):
+    """Stage one distribution for this invocation, never a running node."""
+    folder = scratch.resolve() / "distribution"
+    folder.mkdir()
+    subprocess.run(["tar", "-xzf", archive, "-C", folder], check=True)
+    dist, = folder.glob("opensearch-*")
+    return dist
+
+
+def copy_node(dist, folder):
+    # Only the JDK is shared (via OPENSEARCH_JAVA_HOME). In particular, don't
+    # hard-link the server JAR: the coordinator patch can write it in place.
+    node = folder / dist.name
+    shutil.copytree(dist, node, symlinks=True,
+                    ignore=lambda src, names: {"jdk"} if Path(src) == dist else set())
+    return node
+
+
 @contextlib.contextmanager
-def cluster(archive, patched, scratch, *, servers=None, build=BUILD, java_home=None):
+def cluster(dist, patched, scratch, *, servers=None, build=BUILD, java_home=None):
     # The historical cleanup and the independent backports are mutually exclusive.
     check(servers is None or (not patched and set(servers) == {"coord", "data"}), "Invalid server overrides")
+    java_home = java_home or dist / "jdk"
     cluster_id = "scroll-" + uuid.uuid4().hex
     with tempfile.TemporaryDirectory(prefix="nodes-", dir=scratch) as d, contextlib.ExitStack() as stack:
         base = Path(d).resolve()
@@ -103,9 +122,7 @@ def cluster(archive, patched, scratch, *, servers=None, build=BUILD, java_home=N
         nodes = {}
         for i, name in enumerate(("data", "coord")):
             folder = base / name
-            folder.mkdir()
-            subprocess.run(["tar", "-xzf", archive, "-C", folder], check=True)
-            node, = folder.glob("opensearch-*")
+            node = copy_node(dist, folder)
             if servers is not None:
                 replacement, digest = servers[name]
                 jar = node / "lib" / (node.name + ".jar")
@@ -113,7 +130,7 @@ def cluster(archive, patched, scratch, *, servers=None, build=BUILD, java_home=N
                     shutil.copyfile(replacement, jar)
                 verify(jar, digest)
             if patched and name == "coord":
-                patch_coordinator(node)
+                patch_coordinator(node, java_home)
             cfg = {"cluster.name": cluster_id, "node.name": name, "network.host": HOST,
                    "http.port": ports[i], "transport.port": ports[i+2], "node.processors": 2,
                    "discovery.seed_hosts": [f"{HOST}:{ports[2]}"],
@@ -123,7 +140,7 @@ def cluster(archive, patched, scratch, *, servers=None, build=BUILD, java_home=N
                 cfg["cluster.initial_cluster_manager_nodes"] = ["data"]
             (node / "config/opensearch.yml").write_text(json.dumps(cfg))
             log = stack.enter_context((folder / "console.log").open("w+"))
-            env = dict(os.environ, OPENSEARCH_JAVA_HOME=str(java_home or node / "jdk"),
+            env = dict(os.environ, OPENSEARCH_JAVA_HOME=str(java_home),
                        OPENSEARCH_PATH_CONF=str(node / "config"),
                        OPENSEARCH_JAVA_OPTS="-Xms512m -Xmx512m -XX:ActiveProcessorCount=2")
             process = subprocess.Popen([node / "bin/opensearch"], cwd=node, env=env,
