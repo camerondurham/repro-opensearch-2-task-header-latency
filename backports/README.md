@@ -59,7 +59,16 @@ These are targeted checks. They do not establish compatibility with every plugin
 
 On Linux x86-64, run as a non-root user with Python 3.10+, curl, tar and GNU patch. Allow about 3 GiB of free disk and enough memory for two 512 MiB heaps plus native allocations. The runner downloads the [2.19.0 minimal distribution](https://artifacts.opensearch.org/releases/core/opensearch/2.19.0/opensearch-min-2.19.0-linux-x64.tar.gz) and three pinned Java files. Use `--archive PATH` to reuse a tarball. All nodes are disposable and listen on loopback.
 
-From the repro repository root, choose a short comparison or the full experiment.
+If you only need to check which node must run each patch, skip the timed rounds:
+
+```sh
+python3 latency/backports.py --roles-only
+python3 latency/backports.py --roles-only --verify results/backports  # saved CSV only, offline
+```
+
+The live command still builds both patches and starts eight fresh two-node clusters for the 16 short checks. It writes and validates only `roles.csv`. There are no timed warm-ups, probes or latency claims. Use the printed run directory instead of `results/backports` to check your own CSV.
+
+For search latency, choose a short comparison or the full experiment from the repo root.
 
 ```sh
 python3 latency/backports.py                    # one round, four fresh clusters
