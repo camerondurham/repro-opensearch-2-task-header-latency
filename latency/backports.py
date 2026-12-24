@@ -262,7 +262,10 @@ def summaries(folder, rounds, *, verify_only=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rounds", type=int, default=1, help="Four fresh clusters per round")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--rounds", type=int, default=1, help="Four fresh clusters per round")
+    mode.add_argument("--roles-only", action="store_true",
+                      help="Run or verify only the 2.19.0 placement checks, without latency measurements")
     parser.add_argument("--archive", type=Path, help="Reuse a local OpenSearch 2.19.0 min tarball")
     parser.add_argument("--out", type=Path, help="New directory for this experiment")
     parser.add_argument("--roles", action="store_true", help="Also check node placement with short tasks")
@@ -270,12 +273,15 @@ def main():
                         help="Run twice per cluster on three trusted local builds of the pinned 2.19 branch")
     parser.add_argument("--verify", type=Path, help="Offline check of existing measurements instead of running")
     args = parser.parse_args()
+    if args.roles_only and (args.roles or args.branch_builds):
+        parser.error("--roles-only cannot be combined with --roles or --branch-builds")
     check(args.rounds >= 1, "Expected at least one round")
     check(not args.branch_builds or not (args.roles or args.verify), "Branch builds are for timed runs only")
     if args.verify:
-        check(not (args.out or args.archive), "Use --verify with --rounds and/or --roles only")
-        summaries(args.verify, args.rounds, verify_only=True)
-        if args.roles:
+        check(not (args.out or args.archive), "Cannot use --verify with --out or --archive")
+        if not args.roles_only:
+            summaries(args.verify, args.rounds, verify_only=True)
+        if args.roles or args.roles_only:
             verify_roles(args.verify)
         return
     if args.out:
@@ -300,9 +306,11 @@ def main():
         else:
             dist = unpack(archive, base)
             servers = builds(dist, base)
-            record(dist, base, servers, out, args.rounds)
-        summaries(out, args.rounds)
-        if args.roles:
+            if not args.roles_only:
+                record(dist, base, servers, out, args.rounds)
+        if not args.roles_only:
+            summaries(out, args.rounds)
+        if args.roles or args.roles_only:
             (out / "roles.csv").write_text(to_csv(roles(dist, base, servers)))
             verify_roles(out)
 
