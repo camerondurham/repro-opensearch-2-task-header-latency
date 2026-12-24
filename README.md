@@ -8,6 +8,10 @@ With tracking on (orange), median search p95 rose from **5.82 to 15.39 ms** duri
 
 **Each fix ran separately with tracking on.** In the last 500 updates, p95 was 4.38 ms with [#23866](https://github.com/opensearch-project/OpenSearch/pull/23866) and 4.96 ms with [#24005](https://github.com/opensearch-project/OpenSearch/pull/24005).
 
+## Check the saved results offline
+
+Run [`./verify-offline.sh`](verify-offline.sh) with Bash, Python 3.10+, `tar` and `sha256sum` to run the same checks as CI. This recomputes the published summaries without downloads, Docker or a live cluster.
+
 ## Run one round on 2.19.0
 
 Run as a non-root user on Linux x86-64 with Python 3.10+, curl, tar and GNU patch. Each case uses a fresh two-node cluster on your machine.
