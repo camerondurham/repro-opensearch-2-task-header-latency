@@ -225,7 +225,8 @@ def read_runs(folder, rounds, *, repeat=False):
             check(all(d[k] == v for k, v in plan.items()), f"Unexpected treatment or order at {plan}")
             validate_run(d, build=build)
             rows.extend(dict(round=d["round"], position=d["position"], **row) for row in summarize(d))
-        check(not f.read(), "Unexpected additional runs. Check --rounds.")
+        # Reject a wrong round count without inflating the rest of the campaign.
+        check(not f.read(1), "Unexpected additional runs. Check --rounds.")
     return rows
 
 

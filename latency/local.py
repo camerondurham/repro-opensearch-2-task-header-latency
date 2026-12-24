@@ -77,6 +77,15 @@ def request(client, path, body=None, method=None, headers=None):
     return json.loads(raw)
 
 
+def log_tail(path):
+    # Only the last 2,000 characters make it into the startup error. A UTF-8
+    # character takes at most four bytes; tolerate a split or malformed prefix.
+    with path.open("rb") as f:
+        size = f.seek(0, os.SEEK_END)
+        f.seek(max(0, size - 8000))
+        return f.read(8000).decode("utf-8", errors="replace")[-2000:]
+
+
 def stop(process):
     if process.poll() is None:
         process.terminate()
@@ -133,7 +142,7 @@ def cluster(archive, patched, scratch, *, servers=None, build=BUILD, java_home=N
         for _ in range(120):
             for name, (p, path) in nodes.items():
                 if p.poll() is not None:
-                    raise RuntimeError(f"{name} failed: {path.read_text()[-2000:]}")
+                    raise RuntimeError(f"{name} failed: {log_tail(path)}")
             try:
                 for i, name in enumerate(nodes):
                     with contextlib.closing(connection(ports[i])) as client:
