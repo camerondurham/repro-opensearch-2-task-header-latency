@@ -25,10 +25,14 @@ def load(path):
     return d
 
 
+def validate_headers(count, enabled, patched):
+    check(count > 0 if enabled and not patched else count == 0,
+          f"Header control failed: {count} headers (tracking={enabled}, patched={patched})")
+
+
 def validate_run(d, *, switch=False, build=BUILD):
     check(d["build"] == build and d["threads"] == 4 and d["qps"] == 80, "Unexpected fixture")
-    expect_headers = d["enabled"] and not d["patched"]
-    check(d["headers"] > 0 if expect_headers else d["headers"] == 0, "Header control failed")
+    validate_headers(d["headers"], d["enabled"], d["patched"])
     r = d["result"]
     check(r["updated"] == r["batches"] == r["total"] == 2000 and r["requests_per_second"] == 100
           and not any(r["retries"].values()) and not r["failures"] and not r["version_conflicts"]

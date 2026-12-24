@@ -185,10 +185,10 @@ def record(dist, base, servers, out, rounds, *, build=BUILD, java_home=None):
                 seed(client, "reads", 2048, 6)
             measure(ports, "warm", True, warm=True, build=build)
             for index in tasks:
-                run = measure(ports, index, plan["enabled"], build=build)
+                run = measure(ports, index, plan["enabled"], build=build, patched=server[0] is not None)
                 # Use the same index name in every cluster. Only the report labels differ.
                 run.update(round=plan["round"], position=plan["position"], label=arm,
-                           patched=server[0] is not None, server_sha256=server[1])
+                           server_sha256=server[1])
                 if build == BRANCH:
                     run["index"] = index
                 filename = "runs.jsonl.gz" if index == "job" else "repeat.jsonl.gz"
